@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartTasks | Teacher Workspace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #1e293b; margin: 0; padding: 0; }
+        .sidebar { width: 240px; background-color: #ffffff; border-right: 1px solid #e2e8f0; height: 100vh; flex-shrink: 0; }
+        .sidebar-item { padding: 12px 24px; display: flex; align-items: center; gap: 12px; color: #64748b; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-bottom: 4px; }
+        .sidebar-item:hover { color: #2563eb; background-color: #f8fafc; }
+        .sidebar-item.active { background-color: #2563eb !important; color: #ffffff !important; border-radius: 8px; margin: 0 12px 4px 12px; padding: 12px 16px; }
+        .glass-card { background: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); border: 1px solid #f1f5f9; }
+        .task-table th { text-align: left; padding: 12px 16px; color: #94a3b8; font-size: 11px; font-weight: 700; border-bottom: 1px solid #f1f5f9; text-transform: uppercase; }
+        .task-table td { padding: 14px 16px; border-bottom: 1px solid #f8fafc; font-size: 14px; color: #334155; }
+        #login-screen { position: fixed; inset: 0; z-index: 1000; background-color: #f8fafc; display: flex; align-items: center; justify-content: center; }
+        .view-section { display: none; width: 100%; }
+        .view-section.active { display: block !important; }
+        #app-container { display: none; width: 100vw; height: 100vh; }
+        #loading-overlay { position: fixed; inset: 0; background: white; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .quarter-pill { cursor: pointer; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; transition: all 0.2s; border: 1px solid #e2e8f0; color: #64748b; }
+        .quarter-pill.active { background-color: #2563eb; color: white; border-color: #2563eb; }
+        .hidden-auth { display: none !important; }
+        
+        .tag-badge { font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 700; text-transform: uppercase; }
+        .month-badge { background: #e2e8f0; color: #475569; }
+        .week-badge { background: #dcfce7; color: #166534; }
+
+        /* Animation for successful submission */
+        .submitted-btn {
+            background-color: #10b981 !important;
+            color: white !important;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+    </style>
+</head>
+<body class="h-screen overflow-hidden">
+
+    <div id="loading-overlay">
+        <div class="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mb-4 animate-bounce">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-800">SmartTasks</h2>
+    </div>
+
+    <div id="login-screen">
+        <div class="relative w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl border border-slate-200 min-h-[520px] flex flex-col justify-center">
+            <div id="login-container">
+                <div class="flex flex-col items-center mb-8">
+                    <div class="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mb-3">
+                        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                    </div>
+                    <span class="text-2xl font-bold text-slate-800">SmartTasks</span>
+                    <p class="text-slate-400 text-sm mt-1">Teacher Login</p>
+                </div>
+                <form id="login-form" class="space-y-4">
+                    <input type="email" id="login-email" required placeholder="Email Address" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="password" id="login-password" required placeholder="Password" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-4 rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-100 transition-all">Sign In</button>
+                    <p class="text-center text-sm text-slate-500 mt-6">
+                        Don't have an account? <button type="button" onclick="toggleAuth('signup')" class="text-blue-600 font-bold hover:underline">Create Account</button>
+                    </p>
+                </form>
+            </div>
+
+            <div id="signup-container" class="hidden-auth">
+                <div class="flex flex-col items-center mb-8">
+                    <div class="w-12 h-12 bg-emerald-600 rounded-xl flex items-center justify-center mb-3">
+                        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+                    </div>
+                    <span class="text-2xl font-bold text-slate-800">Create Account</span>
+                    <p class="text-slate-400 text-sm mt-1">Join the faculty workspace</p>
+                </div>
+                <form id="signup-form" class="space-y-4">
+                    <input type="text" id="signup-name" required placeholder="Full Name" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <input type="email" id="signup-email" required placeholder="Email Address" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <input type="password" id="signup-password" required placeholder="Create Password" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <button type="submit" class="w-full bg-emerald-600 text-white font-bold py-4 rounded-xl hover:bg-emerald-700 shadow-lg shadow-emerald-100 transition-all">Register Now</button>
+                    <p class="text-center text-sm text-slate-500 mt-6">
+                        Already have an account? <button type="button" onclick="toggleAuth('login')" class="text-emerald-600 font-bold hover:underline">Sign In Instead</button>
+                    </p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-container" class="flex w-full h-full">
+        <aside class="sidebar flex flex-col py-6">
+            <div class="px-6 mb-10 flex items-center gap-2">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                </div>
+                <span class="text-xl font-bold text-slate-800">SmartTasks</span>
+            </div>
+            <nav class="flex-grow">
+                <div class="sidebar-item active" data-target="dash" onclick="switchTab('dash')">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></svg> Dashboard
+                </div>
+                <div class="sidebar-item" data-target="account" onclick="switchTab('account')">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg> Workspace
+                </div>
+            </nav>
+            <div class="px-6">
+                <button onclick="logout()" class="w-full flex items-center gap-2 p-3 text-slate-500 hover:text-rose-600 font-bold transition-all">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg> Logout
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-grow p-8 overflow-y-auto bg-[#f1f5f9]">
+            <div id="view-dash" class="view-section active">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-slate-800">School Monitoring</h1>
+                        <p class="text-slate-500 mt-1">Submissions Tracking</p>
+                    </div>
+                    <div class="flex gap-2 bg-white p-1 rounded-full shadow-sm border border-slate-200">
+                        <div class="quarter-pill active" onclick="setGlobalQuarter(1)">Q1</div>
+                        <div class="quarter-pill" onclick="setGlobalQuarter(2)">Q2</div>
+                        <div class="quarter-pill" onclick="setGlobalQuarter(3)">Q3</div>
+                        <div class="quarter-pill" onclick="setGlobalQuarter(4)">Q4</div>
+                        <div class="quarter-pill" onclick="setGlobalQuarter('SY')">SY</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-12 gap-6">
+                    <div class="col-span-12 lg:col-span-8 glass-card overflow-hidden bg-white">
+                        <div class="px-6 py-5 border-b border-slate-50 flex justify-between">
+                            <h2 class="font-bold text-slate-700" id="dash-title">Submissions</h2>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full task-table">
+                                <thead>
+                                    <tr><th>Task Title</th><th class="text-right">Teacher</th></tr>
+                                </thead>
+                                <tbody id="dashboard-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-span-12 lg:col-span-4 glass-card p-6 bg-white h-fit text-center">
+                        <h2 class="font-bold text-slate-700 mb-4">Submission Rate</h2>
+                        <div class="relative inline-block w-full max-w-[200px]">
+                            <canvas id="donutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-account" class="view-section">
+                <div class="max-w-4xl mx-auto space-y-6">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Teacher Workspace</h2>
+                            <p class="text-sm text-slate-500">Authenticated as: <span id="acc-name-text" class="font-bold text-blue-600">User</span></p>
+                        </div>
+                    </div>
+
+                    <div class="glass-card bg-white p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-bold text-slate-800">Submission Checklist</h3>
+                            <div class="flex items-center gap-2">
+                                <label class="text-[10px] font-bold text-slate-400 uppercase">Period:</label>
+                                <select id="user-q-select" onchange="renderUserTasks()" class="text-xs font-bold bg-slate-100 px-2 py-1 rounded outline-none">
+                                    <option value="1">Quarter 1</option>
+                                    <option value="2">Quarter 2</option>
+                                    <option value="3">Quarter 3</option>
+                                    <option value="4">Quarter 4</option>
+                                    <option value="SY">Full Year</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="user-tasks-container" class="space-y-4"></div>
+                        <div id="submitted-tasks-container" class="mt-8 pt-6 border-t border-slate-100">
+                             <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Your Submissions</h4>
+                             <div id="completed-list" class="space-y-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'smarttasks_v7_auto_submit';
+        const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const WEEKS = Array.from({length: 10}, (_, i) => `Week ${i + 1}`);
+        
+        const REQUIRED_TASKS = [
+            { id: "DLL", title: "Daily Learning Log (DLL)", type: "dropdown_weekly" },
+            { id: "DPDS", title: "DPDS Partnership Report", type: "dropdown_monthly" },
+            { id: "PTA", title: "PTA Meeting Report", type: "quarterly" },
+            { id: "NS", title: "Nutritional Status", type: "quarterly" },
+            { id: "MPS", title: "MPS Data", type: "quarterly" },
+            { id: "SMEA", title: "SMEA Report", type: "quarterly" },
+            { id: "SF2", title: "SF2 Attendance", type: "quarterly" },
+            { id: "AP", title: "Action Plan", type: "annual" },
+            { id: "ACC", title: "Accomplishment Report", type: "annual" }
+        ];
+
+        let db = {
+            users: [{ email: "admin@deped.gov.ph", password: "password", name: "Administrator" }],
+            submissions: []
+        };
+
+        let currentUser = null;
+        let globalQuarter = 1;
+        let donutChart = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDB();
+            setTimeout(() => document.getElementById('loading-overlay').style.display = 'none', 600);
+            
+            document.getElementById('login-form').onsubmit = (e) => {
+                e.preventDefault();
+                const email = document.getElementById('login-email').value.trim().toLowerCase();
+                const pass = document.getElementById('login-password').value;
+                const user = db.users.find(u => u.email.toLowerCase() === email && u.password === pass);
+                if (user) doLogin(user); else alert("Invalid credentials.");
+            };
+
+            document.getElementById('signup-form').onsubmit = (e) => {
+                e.preventDefault();
+                const name = document.getElementById('signup-name').value.trim();
+                const email = document.getElementById('signup-email').value.trim().toLowerCase();
+                const pass = document.getElementById('signup-password').value;
+                if (db.users.find(u => u.email === email)) return alert("Email already exists.");
+                const newUser = { name, email, password: pass };
+                db.users.push(newUser);
+                saveDB();
+                doLogin(newUser);
+            };
+        });
+
+        function toggleAuth(view) {
+            document.getElementById('login-container').classList.toggle('hidden-auth', view === 'signup');
+            document.getElementById('signup-container').classList.toggle('hidden-auth', view === 'login');
+        }
+
+        function loadDB() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            if (data) db = JSON.parse(data);
+        }
+
+        function saveDB() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        }
+
+        function doLogin(user) {
+            currentUser = user;
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('app-container').style.display = 'flex';
+            document.getElementById('acc-name-text').innerText = user.name;
+            renderDashboard();
+            renderUserTasks();
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('login-screen').style.display = 'flex';
+            toggleAuth('login');
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+            document.querySelector(`[data-target="${tab}"]`).classList.add('active');
+            document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+            document.getElementById(`view-${tab}`).classList.add('active');
+            if (tab === 'dash') renderDashboard();
+            if (tab === 'account') renderUserTasks();
+        }
+
+        function setGlobalQuarter(q) {
+            globalQuarter = q;
+            document.querySelectorAll('.quarter-pill').forEach(p => p.classList.toggle('active', p.innerText === (q === 'SY' ? 'SY' : 'Q' + q)));
+            renderDashboard();
+        }
+
+        function renderDashboard() {
+            const tbody = document.getElementById('dashboard-tbody');
+            const filtered = db.submissions.filter(s => s.quarter == globalQuarter);
+            document.getElementById('dash-title').innerText = globalQuarter === 'SY' ? 'Yearly Records' : `Quarter ${globalQuarter} Records`;
+
+            tbody.innerHTML = filtered.map(s => `
+                <tr class="hover:bg-slate-50">
+                    <td class="font-medium text-slate-700">
+                        ${s.title}
+                        ${s.month ? `<span class="tag-badge month-badge ml-2">${s.month}</span>` : ''}
+                        ${s.week ? `<span class="tag-badge week-badge ml-2">${s.week}</span>` : ''}
+                    </td>
+                    <td class="text-right">
+                        <span class="text-xs font-bold text-blue-600 block">${s.userName}</span>
+                        <span class="text-[9px] text-slate-400 uppercase">${s.timestamp}</span>
+                    </td>
+                </tr>
+            `).join('') || '<tr><td colspan="2" class="text-center py-10 text-slate-400 italic">No submissions.</td></tr>';
+            updateChart(filtered.length);
+        }
+
+        function updateChart(count) {
+            const ctx = document.getElementById('donutChart').getContext('2d');
+            if (donutChart) donutChart.destroy();
+            donutChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Submitted', 'Expected'],
+                    datasets: [{ data: [count, 20], backgroundColor: ['#2563eb', '#f1f5f9'], borderWidth: 0 }]
+                },
+                options: { cutout: '80%', plugins: { legend: { display: false } } }
+            });
+        }
+
+        function renderUserTasks() {
+            const q = document.getElementById('user-q-select').value;
+            const container = document.getElementById('user-tasks-container');
+            const completedList = document.getElementById('completed-list');
+            container.innerHTML = '';
+            completedList.innerHTML = '';
+
+            REQUIRED_TASKS.forEach((task, index) => {
+                if (task.type === 'dropdown_weekly') {
+                    if (q !== 'SY') container.innerHTML += createDropdownRow(task, q, index, 'Week', WEEKS);
+                } else if (task.type === 'dropdown_monthly') {
+                    container.innerHTML += createDropdownRow(task, q, index, 'Month', MONTHS);
+                } else if (task.type === 'annual' && q !== 'SY') return;
+                else if (task.type === 'quarterly' && q === 'SY') return;
+                else {
+                    container.innerHTML += createTaskRow(task, q, index);
+                }
+            });
+
+            const userDone = db.submissions.filter(s => s.userName === currentUser.name && s.quarter == q);
+            completedList.innerHTML = userDone.map(s => `
+                <div class="flex items-center justify-between p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                    <div>
+                        <span class="text-xs font-bold text-emerald-800">${s.title}</span>
+                        <span class="text-[10px] text-emerald-600 block">${s.month || s.week || 'Regular Entry'}</span>
+                    </div>
+                    <span class="text-[9px] text-slate-400 font-bold uppercase">${s.timestamp}</span>
+                </div>
+            `).join('') || '<p class="text-xs text-slate-400 italic">No activity yet.</p>';
+        }
+
+        function createTaskRow(task, q, id) {
+            const isDone = db.submissions.some(s => s.title === task.title && s.userName === currentUser.name && s.quarter == q);
+            if (isDone) return '';
+
+            return `
+            <div class="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-xl shadow-sm">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded bg-slate-50 flex items-center justify-center">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-width="2"></path></svg>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-700">${task.title}</p>
+                </div>
+                <div class="flex gap-2">
+                    <input type="file" id="file-${id}" class="hidden" onchange="autoSubmit('${task.title}', '${q}', '${id}')">
+                    <label for="file-${id}" id="label-${id}" class="file-label text-xs font-bold bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg cursor-pointer hover:bg-slate-100">Attach</label>
+                    <button id="btn-${id}" class="bg-blue-600 text-white text-[11px] font-bold px-4 py-2 rounded-lg opacity-50 pointer-events-none">Submit</button>
+                </div>
+            </div>`;
+        }
+
+        function createDropdownRow(task, q, id, label, items) {
+            const isWeekly = task.type === 'dropdown_weekly';
+            return `
+            <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl shadow-sm border-l-4 ${isWeekly ? 'border-l-emerald-500' : 'border-l-blue-500'}">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">${task.title}</p>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Step 1: Select ${label} -> Step 2: Attach</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="drop-sel-${id}" class="text-xs font-bold border border-slate-200 bg-white rounded-lg px-2 py-2 outline-none">
+                            <option value="">Select ${label}...</option>
+                            ${items.map(m => `<option value="${m}">${m}</option>`).join('')}
+                        </select>
+                        <input type="file" id="file-${id}" class="hidden" onchange="autoSubmit('${task.title}', '${q}', '${id}', ${!isWeekly})">
+                        <label for="file-${id}" id="label-${id}" class="file-label text-[10px] font-bold bg-white border border-slate-200 px-3 py-2 rounded-lg cursor-pointer hover:bg-slate-50">Attach</label>
+                        <button id="btn-${id}" class="bg-slate-800 text-white text-[11px] font-bold px-5 py-2 rounded-lg opacity-50 pointer-events-none">Submit</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        async function autoSubmit(title, q, id, isMonthType) {
+            const fileInput = document.getElementById(`file-${id}`);
+            const dropdown = document.getElementById(`drop-sel-${id}`);
+            const btn = document.getElementById(`btn-${id}`);
+            const label = document.getElementById(`label-${id}`);
+
+            if (dropdown && !dropdown.value) {
+                alert(`Please select a specific ${dropdown.placeholder || 'period'} before attaching.`);
+                fileInput.value = ''; // Reset file
+                return;
+            }
+
+            const periodValue = dropdown ? dropdown.value : null;
+            const month = isMonthType ? periodValue : null;
+            const week = !isMonthType && periodValue ? periodValue : null;
+
+            // Visual transition to "Submitted"
+            label.innerText = "✓ Uploaded";
+            label.classList.add('bg-emerald-100', 'text-emerald-700', 'border-emerald-200');
+            btn.innerHTML = `
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path d="M5 13l4 4L19 7"></path></svg>
+                Submitted
+            `;
+            btn.classList.add('submitted-btn');
+            btn.classList.remove('opacity-50', 'bg-blue-600', 'bg-slate-800');
+
+            // Save to DB after brief visual delay
+            setTimeout(() => {
+                db.submissions.unshift({
+                    title, userName: currentUser.name, quarter: q, month, week,
+                    timestamp: new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                });
+                saveDB();
+                renderUserTasks(); // Refresh UI
+            }, 800);
+        }
+    </script>
+</body>
+</html>
